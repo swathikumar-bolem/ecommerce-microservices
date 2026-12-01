@@ -133,19 +133,27 @@ pipeline {
         }
 
         stage('Trivy Security Gate') {
-            steps {
-                sh '''
-                    trivy image \
-                      --scanners vuln \
-                      --severity HIGH,CRITICAL \
-                      --exit-code 1 \
-                      --timeout 10m \
-                      --format table \
-                      --output trivy-report.txt \
-                      "$IMAGE_REF"
-                '''
-            }
-        }
+ 	   steps {
+               sh '''
+           	 SCAN_EXIT=0
+
+                 trivy image \
+             		 --scanners vuln \
+             		 --severity HIGH,CRITICAL \
+         	         --exit-code 1 \
+             		 --timeout 10m \
+             		 --format table \
+             		 --output trivy-report.txt \
+             		 "$IMAGE_REF" || SCAN_EXIT=$?
+
+         	 if [ -f trivy-report.txt ]; then
+               			 cat trivy-report.txt
+         	 fi
+
+        	 exit "$SCAN_EXIT"
+        '''
+    }
+}
 
         stage('Docker Hub Push') {
             steps {
