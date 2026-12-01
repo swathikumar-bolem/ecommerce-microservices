@@ -21,6 +21,7 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 deleteDir()
@@ -32,11 +33,9 @@ pipeline {
                         returnStdout: true
                     ).trim()
 
-                    env.IMAGE_TAG =
-                        "ci-${env.SHORT_SHA}-${env.BUILD_NUMBER}"
+                    env.IMAGE_TAG = "ci-${env.SHORT_SHA}-${env.BUILD_NUMBER}"
 
-                    env.IMAGE_REF =
-                        "${env.IMAGE_REPO}:${env.IMAGE_TAG}"
+                    env.IMAGE_REF = "${env.IMAGE_REPO}:${env.IMAGE_TAG}"
                 }
 
                 echo "Release image: ${env.IMAGE_REF}"
@@ -133,27 +132,27 @@ pipeline {
         }
 
         stage('Trivy Security Gate') {
- 	   steps {
-               sh '''
-           	 SCAN_EXIT=0
+            steps {
+                sh '''
+                    SCAN_EXIT=0
 
-                 trivy image \
-             		 --scanners vuln \
-             		 --severity HIGH,CRITICAL \
-         	         --exit-code 1 \
-             		 --timeout 10m \
-             		 --format table \
-             		 --output trivy-report.txt \
-             		 "$IMAGE_REF" || SCAN_EXIT=$?
+                    trivy image \
+                      --scanners vuln \
+                      --severity HIGH,CRITICAL \
+                      --exit-code 1 \
+                      --timeout 10m \
+                      --format table \
+                      --output trivy-report.txt \
+                      "$IMAGE_REF" || SCAN_EXIT=$?
 
-         	 if [ -f trivy-report.txt ]; then
-               			 cat trivy-report.txt
-         	 fi
+                    if [ -f trivy-report.txt ]; then
+                        cat trivy-report.txt
+                    fi
 
-        	 exit "$SCAN_EXIT"
-        '''
-    }
-}
+                    exit "$SCAN_EXIT"
+                '''
+            }
+        }
 
         stage('Docker Hub Push') {
             steps {
