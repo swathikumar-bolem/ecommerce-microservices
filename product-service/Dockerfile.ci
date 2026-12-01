@@ -1,0 +1,15 @@
+FROM eclipse-temurin:17-jre
+
+WORKDIR /app
+
+RUN useradd -r -u 10001 appuser
+
+ARG JAR_FILE=target/product-service-1.0.0.jar
+
+COPY ${JAR_FILE} /app/app.jar
+
+USER appuser
+
+EXPOSE 8082
+
+ENTRYPOINT ["java","-jar","/app/app.jar"]
