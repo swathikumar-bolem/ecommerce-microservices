@@ -2,6 +2,11 @@ FROM eclipse-temurin:17-jre
 
 WORKDIR /app
 
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade --no-install-recommends \
+        libc-bin libc-gconv-modules-extra libc6 locales \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd -r -u 10001 appuser
 
 ARG JAR_FILE=target/product-service-1.0.0.jar
