@@ -21,7 +21,7 @@ pipeline {
         }
         stage('Promote and verify dev') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'github-source-creds',
+                withCredentials([usernamePassword(credentialsId: 'github-gitops-write',
                     usernameVariable: 'GITOPS_USERNAME', passwordVariable: 'GITOPS_TOKEN')]) {
                     sh '''#!/bin/bash
 set -euo pipefail
