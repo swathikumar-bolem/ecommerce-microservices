@@ -1,0 +1,56 @@
+pipeline {
+    agent any
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        timeout(time: 35, unit: 'MINUTES')
+        skipDefaultCheckout(true)
+    }
+    parameters {
+        string(name: 'IMAGE_DIGEST', defaultValue: '', description: 'Published product-service image digest, for example from release-image.txt')
+        string(name: 'ALB_BASE_URL', defaultValue: '', description: 'Current dev ALB base URL, for example http://example.elb.amazonaws.com')
+        booleanParam(name: 'SIMULATE_FAILURE', defaultValue: false, description: 'Lab only: verify an invalid route to exercise rollback')
+    }
+    stages {
+        stage('Checkout release tooling') {
+            steps {
+                deleteDir()
+                checkout scm
+                sh 'test -f scripts/sre/catalog_probe.py && test -f scripts/sre/promote_dev.py'
+            }
+        }
+        stage('Promote and verify dev') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'github-source-creds',
+                    usernameVariable: 'GITOPS_USERNAME', passwordVariable: 'GITOPS_TOKEN')]) {
+                    sh '''#!/bin/bash
+set -euo pipefail
+set +x
+export PROMOTION_WORKDIR="$(mktemp -d)"
+trap 'rm -rf "$PROMOTION_WORKDIR"' EXIT
+cat > "$PROMOTION_WORKDIR/askpass" <<'ASKPASS'
+#!/bin/sh
+case "$1" in
+  *Username*) printf '%s\\n' "$GITOPS_USERNAME" ;;
+  *Password*) printf '%s\\n' "$GITOPS_TOKEN" ;;
+  *) exit 1 ;;
+esac
+ASKPASS
+chmod 700 "$PROMOTION_WORKDIR/askpass"
+export GIT_ASKPASS="$PROMOTION_WORKDIR/askpass"
+export GIT_TERMINAL_PROMPT=0
+args=(--image "$IMAGE_DIGEST" --url "$ALB_BASE_URL")
+if [ "$SIMULATE_FAILURE" = true ]; then
+  args+=(--failure-test)
+fi
+python3 scripts/sre/promote_dev.py "${args[@]}"
+'''
+                }
+            }
+        }
+    }
+    post {
+        failure { echo 'Promotion failed. Review the log for rollback and recovery status.' }
+        success { echo 'Dev candidate deployed and verified.' }
+    }
+}
